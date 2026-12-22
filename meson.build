@@ -209,7 +209,7 @@ files += [
 includes += include_directories('src')
 
 deps += dependency('absl_flat_hash_map', 'absl', modules:['absl::flat_hash_map'],
-                   include_type: 'system',
+                   include_type: 'system', version: '>=20220623',
                    fallback: ['abseil-cpp', 'absl_container_dep'],
                    default_options : ['warning_level=0', 'cpp_std=c++20'])
 
@@ -739,7 +739,7 @@ if get_option('build_backends')
     hipcc = find_program('hipcc', '/opt/rocm/bin/hipcc', required: true)
 
     hip_libdirs = get_option('hip_libdirs')
-    hip_args = []
+    hip_args = ['-D__HIP_PLATFORM_AMD__']
     hip_includes = []
     hip_deps = []
     foreach hip_include : get_option('hip_include')
@@ -953,6 +953,9 @@ if get_option('build_backends')
 
       if get_option('sycl') == 'l0'
         message('Building SYCL for the L0 backend')
+        # One device image per kernel: the GPU driver compiles an image the
+        # first time one of its kernels runs, so it compiles only those used.
+        add_project_link_arguments('-fsycl-device-code-split=per_kernel', language : 'cpp')
         add_project_arguments('-DMKL_ILP64', language : 'cpp')
         # oneapi/mkl.hpp is not always found in the default icx headers.
         mkl_include = get_option('mkl_include')
@@ -975,7 +978,7 @@ if get_option('build_backends')
         deps += cc.find_library('OpenCL', required: true)
       elif get_option('sycl') == 'amd'
         hip_libdirs = get_option('hip_libdirs')
-        hip_args = []
+        hip_args = ['-D__HIP_PLATFORM_AMD__']
         foreach hip_include : get_option('hip_include')
           if run_command('scripts/checkdir.py', hip_include, check : false).returncode() == 0
             includes += include_directories(hip_include, is_system: true)
@@ -1292,6 +1295,7 @@ if get_option('python_bindings')
     ] + files,
     include_directories: [includes],
     dependencies: [cpython, pybind11_dep] + deps,
+    objects: backend_objects,
     cpp_args: ['-fvisibility=hidden'],
     subdir: 'lczero',
     install: true)
